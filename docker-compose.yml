@@ -5,8 +5,8 @@ services:
     container_name: payment-service-mongo
     environment:
       MONGO_INITDB_DATABASE: paymentdb
-    ports:
-      - "27017:27017"
+    expose:
+      - "27017"
     volumes:
       - mongo_data:/data/db
     healthcheck:
@@ -30,8 +30,8 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-    ports:
-      - "9092:9092"
+    expose:
+      - "9092"
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1"]
       interval: 10s
@@ -52,6 +52,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       ORDER_SERVICE_URL: ${ORDER_SERVICE_URL:-http://host.docker.internal:8083}
       RANDOM_API_URL: ${RANDOM_API_URL:-https://www.randomnumberapi.com/api/v1.0}
+      JWK_SET_URI: ${JWK_SET_URI:-http://host.docker.internal:8082/.well-known/jwks.json}
     ports:
       - "8084:8084"
 
