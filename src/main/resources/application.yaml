@@ -4,6 +4,13 @@ server:
 spring:
   application:
     name: payment-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 3000
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27017/paymentdb}
   liquibase:
@@ -40,12 +47,6 @@ resilience4j:
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
-  timelimiter:
-    instances:
-      orderService:
-        timeout-duration: 3s
-      randomApi:
-        timeout-duration: 3s
 
 management:
   endpoints:
