@@ -179,10 +179,19 @@ class PaymentFlowIntegrationTest {
 
     @Test
     void create_shouldPublishPaymentCompletedEventToKafka() throws Exception {
+        WireMock.stubFor(WireMock.get(WireMock.urlPathMatching("/api/orders/.*"))
+                .willReturn(WireMock.aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                        {"id":42,"userId":5,"totalPrice":100.00}
+                        """)));
+
+        PaymentCreateRequest request = PaymentCreateRequest.builder().orderId(42L).build();
         mockMvc.perform(post("/api/payments")
                         .header("Authorization", "Bearer " + userToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(createRequest())))
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
         Properties consumerProps = new Properties();
@@ -198,7 +207,7 @@ class PaymentFlowIntegrationTest {
             long deadline = System.currentTimeMillis() + 20_000;
             while (event == null && System.currentTimeMillis() < deadline) {
                 for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofSeconds(2))) {
-                    if ("1".equals(record.key()) && record.value().contains("\"eventType\":\"PAYMENT_COMPLETED\"")) {
+                    if ("42".equals(record.key())) {
                         event = record;
                         break;
                     }
@@ -206,9 +215,10 @@ class PaymentFlowIntegrationTest {
             }
         }
 
-        assertThat(event).as("PAYMENT_COMPLETED event for order 1").isNotNull();
-        assertThat(event.key()).isEqualTo("1");
-        assertThat(event.value()).contains("\"order_id\":1");
+        assertThat(event).as("PAYMENT_COMPLETED event for order 42").isNotNull();
+        assertThat(event.key()).isEqualTo("42");
+        assertThat(event.value()).contains("\"eventType\":\"PAYMENT_COMPLETED\"");
+        assertThat(event.value()).contains("\"order_id\":42");
         assertThat(event.value()).contains("\"status\":\"SUCCESS\"");
     }
 
@@ -294,9 +304,9 @@ class PaymentFlowIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
-    //GET /my
+    //GET /api/payments (USER is forced to the JWT userId)
     @Test
-    void getMy_shouldReturnOnlyCurrentUserPayments() throws Exception {
+    void getAll_shouldReturnOnlyCurrentUserPaymentsForUser() throws Exception {
         paymentRepository.save(Payment.builder()
                 .orderId(1L).userId(5L).status(Status.SUCCESS)
                 .paymentAmount(new BigDecimal("100.00")).timestamp(LocalDateTime.now()).build());
@@ -304,7 +314,9 @@ class PaymentFlowIntegrationTest {
                 .orderId(2L).userId(99L).status(Status.FAILED)
                 .paymentAmount(new BigDecimal("50.00")).timestamp(LocalDateTime.now()).build());
 
-        mockMvc.perform(get("/api/payments/my")
+        // even if the user passes not his userId, it is overridden from the JWT
+        mockMvc.perform(get("/api/payments")
+                        .param("userId", "99")
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
@@ -312,13 +324,6 @@ class PaymentFlowIntegrationTest {
     }
 
     //GET (admin)
-    @Test
-    void getAll_shouldReturn403ForUser() throws Exception {
-        mockMvc.perform(get("/api/payments")
-                        .header("Authorization", "Bearer " + userToken))
-                .andExpect(status().isForbidden());
-    }
-
     @Test
     void getAll_shouldReturn200ForAdmin() throws Exception {
         String adminToken = generateToken(1L, "ADMIN");

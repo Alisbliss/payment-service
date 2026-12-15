@@ -47,24 +47,16 @@ public class PaymentController {
         return ResponseEntity.ok(paymentService.getById(id));
     }
 
-    @GetMapping("/my")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<Page<PaymentResponse>> getMy(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestParam(required = false) Status status,
-            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        Long userId = extractUserId(jwt);
-        return ResponseEntity.ok(paymentService.getAll(userId, null, status, pageable));
-    }
-
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Page<PaymentResponse>> getAll(
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) Long orderId,
             @RequestParam(required = false) Status status,
             @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return ResponseEntity.ok(paymentService.getAll(userId, orderId, status, pageable));
+        Long effectiveUserId = isAdmin(jwt) ? userId : extractUserId(jwt);
+        return ResponseEntity.ok(paymentService.getAll(effectiveUserId, orderId, status, pageable));
     }
 
     @GetMapping("/users/{userId}/summary")
@@ -82,6 +74,10 @@ public class PaymentController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to) {
         return ResponseEntity.ok(paymentService.getTotalForAllUsers(from, to));
+    }
+
+    private boolean isAdmin(Jwt jwt) {
+        return "ADMIN".equals(jwt.getClaimAsString("role"));
     }
 
     private Long extractUserId(Jwt jwt) {
