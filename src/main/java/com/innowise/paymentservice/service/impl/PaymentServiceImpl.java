@@ -7,7 +7,7 @@ import com.innowise.paymentservice.dto.PaymentCreateRequest;
 import com.innowise.paymentservice.dto.PaymentResponse;
 import com.innowise.paymentservice.entity.Payment;
 import com.innowise.paymentservice.entity.Status;
-import com.innowise.paymentservice.event.PaymentCreatedEvent;
+import com.innowise.paymentservice.event.PaymentCompletedEvent;
 import com.innowise.paymentservice.event.PaymentEventProducer;
 import com.innowise.paymentservice.exception.PaymentNotFoundException;
 import com.innowise.paymentservice.mapper.PaymentMapper;
@@ -64,9 +64,9 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     private void publishCreatedEvent(Payment payment) {
-        PaymentCreatedEvent event = PaymentCreatedEvent.builder()
+        PaymentCompletedEvent event = PaymentCompletedEvent.builder()
                 .eventId(UUID.randomUUID().toString())
-                .eventType("CREATE_PAYMENT")
+                .eventType("PAYMENT_COMPLETED")
                 .paymentId(payment.getId())
                 .orderId(payment.getOrderId())
                 .userId(payment.getUserId())
@@ -77,7 +77,7 @@ public class PaymentServiceImpl implements PaymentService {
         try {
             paymentEventProducer.send(event);
         } catch (Exception e) {
-            log.error("Failed to publish CREATE_PAYMENT event for order {}", payment.getOrderId(), e);
+            log.error("Failed to publish PAYMENT_COMPLETED event for order {}", payment.getOrderId(), e);
         }
     }
 

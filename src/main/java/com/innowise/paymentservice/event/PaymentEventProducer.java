@@ -13,17 +13,17 @@ public class PaymentEventProducer {
 
     private final KafkaTemplate<Object, Object> kafkaTemplate;
 
-    @Value("${spring.kafka.topic.create-payment:create-payment}")
-    private String createPaymentTopic;
+    @Value("${spring.kafka.topic.payment-events}")
+    private String paymentEventsTopic;
 
-    public void send(PaymentCreatedEvent event) {
-        kafkaTemplate.send(createPaymentTopic, String.valueOf(event.getOrderId()), event)
+    public void send(PaymentCompletedEvent event) {
+        kafkaTemplate.send(paymentEventsTopic, String.valueOf(event.getOrderId()), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
-                        log.error("Failed to publish CREATE_PAYMENT event for order {}",
+                        log.error("Failed to publish PAYMENT_COMPLETED event for order {}",
                                 event.getOrderId(), ex);
                     } else {
-                        log.info("Published CREATE_PAYMENT event for order {} with status {}",
+                        log.info("Published PAYMENT_COMPLETED event for order {} with status {}",
                                 event.getOrderId(), event.getStatus());
                     }
                 });
