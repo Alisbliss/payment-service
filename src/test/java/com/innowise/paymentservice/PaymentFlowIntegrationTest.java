@@ -5,8 +5,11 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import com.innowise.paymentservice.dto.PaymentCreateRequest;
 import com.innowise.paymentservice.entity.Payment;
 import com.innowise.paymentservice.entity.Status;
-import com.innowise.paymentservice.event.PaymentEventProducer;
 import com.innowise.paymentservice.repository.PaymentRepository;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -25,10 +28,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Properties;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -48,11 +56,11 @@ class PaymentFlowIntegrationTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
-    @MockitoBean
-    private PaymentEventProducer paymentEventProducer;
-
     @Container
     static MongoDBContainer mongo = new MongoDBContainer("mongo:7");
+
+    @Container
+    static KafkaContainer kafka = new KafkaContainer("apache/kafka:3.7.0");
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry registry) {
@@ -62,6 +70,7 @@ class PaymentFlowIntegrationTest {
         registry.add("random-api.url", () -> "http://localhost:" + wireMock.port());
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
                 () -> "http://localhost:" + wireMock.port() + "/.well-known/jwks.json");
+        registry.add("spring.kafka.bootstrap-servers", kafka::getBootstrapServers);
     }
 
     @BeforeAll
@@ -132,7 +141,7 @@ class PaymentFlowIntegrationTest {
 
     //CREATE
     @Test
-    void create_shouldReturn202WithPendingStatus_whenRandomIsEven() throws Exception {
+    void create_shouldReturn202WithPendingStatusWhenRandomIsEven() throws Exception {
         mockMvc.perform(post("/api/payments")
                         .header("Authorization", "Bearer " + userToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -151,7 +160,7 @@ class PaymentFlowIntegrationTest {
     }
 
     @Test
-    void create_shouldReturn202WithPendingStatus_whenRandomIsOdd() throws Exception {
+    void create_shouldReturn202WithPendingStatusWhenRandomIsOdd() throws Exception {
         WireMock.stubFor(WireMock.get(WireMock.urlPathMatching("/random"))
                 .willReturn(WireMock.aResponse()
                         .withStatus(200)
@@ -166,6 +175,41 @@ class PaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PENDING"));
 
         assertThat(paymentRepository.findAll().get(0).getStatus()).isEqualTo(Status.FAILED);
+    }
+
+    @Test
+    void create_shouldPublishPaymentCompletedEventToKafka() throws Exception {
+        mockMvc.perform(post("/api/payments")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createRequest())))
+                .andExpect(status().isAccepted());
+
+        Properties consumerProps = new Properties();
+        consumerProps.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
+        consumerProps.put(ConsumerConfig.GROUP_ID_CONFIG, "payment-it-" + UUID.randomUUID());
+        consumerProps.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        consumerProps.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        consumerProps.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+
+        ConsumerRecord<String, String> event = null;
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps)) {
+            consumer.subscribe(List.of("payment-events"));
+            long deadline = System.currentTimeMillis() + 20_000;
+            while (event == null && System.currentTimeMillis() < deadline) {
+                for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofSeconds(2))) {
+                    if ("1".equals(record.key()) && record.value().contains("\"eventType\":\"PAYMENT_COMPLETED\"")) {
+                        event = record;
+                        break;
+                    }
+                }
+            }
+        }
+
+        assertThat(event).as("PAYMENT_COMPLETED event for order 1").isNotNull();
+        assertThat(event.key()).isEqualTo("1");
+        assertThat(event.value()).contains("\"order_id\":1");
+        assertThat(event.value()).contains("\"status\":\"SUCCESS\"");
     }
 
     @Test
