@@ -67,19 +67,18 @@ public class PaymentController {
         return ResponseEntity.ok(paymentService.getAll(userId, orderId, status, pageable));
     }
 
-    @GetMapping("/total")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<BigDecimal> getTotalForCurrentUser(
-            @AuthenticationPrincipal Jwt jwt,
+    @GetMapping("/users/{userId}/summary")
+    @PreAuthorize("hasRole('ADMIN') or #userId == T(java.lang.Long).valueOf(authentication.principal.claims['userId'].toString())")
+    public ResponseEntity<BigDecimal> getUserSummary(
+            @PathVariable Long userId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to) {
-        Long userId = extractUserId(jwt);
         return ResponseEntity.ok(paymentService.getTotalForCurrentUser(userId, from, to));
     }
 
-    @GetMapping("/total/all")
+    @GetMapping("/summary")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<BigDecimal> getTotalForAllUsers(
+    public ResponseEntity<BigDecimal> getSummary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to) {
         return ResponseEntity.ok(paymentService.getTotalForAllUsers(from, to));

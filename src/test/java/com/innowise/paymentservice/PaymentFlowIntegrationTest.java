@@ -307,9 +307,9 @@ class PaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.content[0].orderId").value(1));
     }
 
-    //total
+    //summary
     @Test
-    void getTotalForCurrentUser_shouldSumOnlyCurrentUser() throws Exception {
+    void getUserSummary_shouldSumOnlyThatUser() throws Exception {
         LocalDateTime from = LocalDateTime.now().minusDays(1);
         LocalDateTime to = LocalDateTime.now().plusDays(1);
 
@@ -323,7 +323,7 @@ class PaymentFlowIntegrationTest {
                 .orderId(3L).userId(99L).status(Status.SUCCESS)
                 .paymentAmount(new BigDecimal("25.00")).timestamp(LocalDateTime.now()).build());
 
-        mockMvc.perform(get("/api/payments/total")
+        mockMvc.perform(get("/api/payments/users/5/summary")
                         .param("from", from.toString())
                         .param("to", to.toString())
                         .header("Authorization", "Bearer " + userToken))
@@ -332,11 +332,11 @@ class PaymentFlowIntegrationTest {
     }
 
     @Test
-    void getTotalForAllUsers_shouldReturn403ForUser() throws Exception {
+    void getUserSummary_shouldReturn403ForAnotherUser() throws Exception {
         LocalDateTime from = LocalDateTime.now().minusDays(1);
         LocalDateTime to = LocalDateTime.now().plusDays(1);
 
-        mockMvc.perform(get("/api/payments/total/all")
+        mockMvc.perform(get("/api/payments/users/99/summary")
                         .param("from", from.toString())
                         .param("to", to.toString())
                         .header("Authorization", "Bearer " + userToken))
@@ -344,7 +344,19 @@ class PaymentFlowIntegrationTest {
     }
 
     @Test
-    void getTotalForAllUsers_shouldReturn200ForAdmin() throws Exception {
+    void getSummary_shouldReturn403ForUser() throws Exception {
+        LocalDateTime from = LocalDateTime.now().minusDays(1);
+        LocalDateTime to = LocalDateTime.now().plusDays(1);
+
+        mockMvc.perform(get("/api/payments/summary")
+                        .param("from", from.toString())
+                        .param("to", to.toString())
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getSummary_shouldReturn200ForAdmin() throws Exception {
         String adminToken = generateToken(1L, "ADMIN");
         LocalDateTime from = LocalDateTime.now().minusDays(1);
         LocalDateTime to = LocalDateTime.now().plusDays(1);
@@ -356,7 +368,7 @@ class PaymentFlowIntegrationTest {
                 .orderId(2L).userId(99L).status(Status.SUCCESS)
                 .paymentAmount(new BigDecimal("25.00")).timestamp(LocalDateTime.now()).build());
 
-        mockMvc.perform(get("/api/payments/total/all")
+        mockMvc.perform(get("/api/payments/summary")
                         .param("from", from.toString())
                         .param("to", to.toString())
                         .header("Authorization", "Bearer " + adminToken))
