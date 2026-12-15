@@ -31,8 +31,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -90,7 +90,8 @@ class PaymentServiceImplTest {
         assertThat(mapped.getUserId()).isEqualTo(5L);
         assertThat(mapped.getOrderId()).isEqualTo(1L);
         assertThat(mapped.getPaymentAmount()).isEqualByComparingTo("100.00");
-        verify(paymentRepository).save(mapped);
+        verify(paymentRepository, times(2)).save(mapped);
+        verify(paymentEventProducer).send(any());
     }
 
     @Test

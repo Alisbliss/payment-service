@@ -11,7 +11,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,7 +37,7 @@ public class PaymentController {
     @PreAuthorize("hasRole('ADMIN') or @paymentService.isOrderOwner(#request.orderId, T(java.lang.Long).valueOf(authentication.principal.claims['userId'].toString()))")
     public ResponseEntity<PaymentResponse> create(
             @Valid @RequestBody PaymentCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.create(request));
+        return ResponseEntity.accepted().body(paymentService.create(request));
     }
 
     @GetMapping("/{id}")

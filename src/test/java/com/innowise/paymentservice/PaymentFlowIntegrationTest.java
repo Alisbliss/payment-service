@@ -119,7 +119,7 @@ class PaymentFlowIntegrationTest {
                 .willReturn(WireMock.aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
-                        .withBody("42")));
+                        .withBody("[42]")));
     }
 
     private String generateToken(Long userId, String role) {
@@ -132,36 +132,40 @@ class PaymentFlowIntegrationTest {
 
     //CREATE
     @Test
-    void create_shouldReturn201WithSuccessStatusWhenRandomIsEven() throws Exception {
+    void create_shouldReturn202WithPendingStatus_whenRandomIsEven() throws Exception {
         mockMvc.perform(post("/api/payments")
                         .header("Authorization", "Bearer " + userToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createRequest())))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.orderId").value(1))
                 .andExpect(jsonPath("$.userId").value(5))
-                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.paymentAmount").value(100.00))
                 .andExpect(jsonPath("$.order.id").value(1));
 
         assertThat(paymentRepository.findAll()).hasSize(1);
+        //the status is resolved after the response is built
+        assertThat(paymentRepository.findAll().get(0).getStatus()).isEqualTo(Status.SUCCESS);
     }
 
     @Test
-    void create_shouldReturn201WithFailedStatus_whenRandomIsOdd() throws Exception {
+    void create_shouldReturn202WithPendingStatus_whenRandomIsOdd() throws Exception {
         WireMock.stubFor(WireMock.get(WireMock.urlPathMatching("/random"))
                 .willReturn(WireMock.aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
-                        .withBody("7")));
+                        .withBody("[7]")));
 
         mockMvc.perform(post("/api/payments")
                         .header("Authorization", "Bearer " + userToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createRequest())))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("FAILED"));
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        assertThat(paymentRepository.findAll().get(0).getStatus()).isEqualTo(Status.FAILED);
     }
 
     @Test

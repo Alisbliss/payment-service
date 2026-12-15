@@ -18,8 +18,8 @@ Microservice for managing payments.
 
 - CRUD for Payment with pagination and filtering by userId/orderId/status
 - Total sum of payments for a date range (current user and all users for ADMIN)
-- Random number API decides the payment status (SUCCESS/FAILED)
-- Publishes a `CREATE_PAYMENT` event to Kafka for `order-service`
+- `POST /api/payments` returns `202 Accepted` with status `PENDING`; the final status (`SUCCESS`/`FAILED`) is decided via the random-number API and the payment is updated afterwards
+- Publishes a `CREATE_PAYMENT` event to Kafka for `order-service` (after the status is resolved)
 - JWT authorization: USER - own payments, ADMIN - all
 - Global exception handling
 - Unit + integration tests

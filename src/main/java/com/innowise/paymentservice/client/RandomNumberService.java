@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Random;
 
 @Component
@@ -16,7 +17,11 @@ public class RandomNumberService {
 
     @CircuitBreaker(name = "randomApi", fallbackMethod = "fallback")
     public int getNumber() {
-        return client.getRandomNumber();
+        List<Integer> numbers = client.getRandomNumber();
+        if (numbers == null || numbers.isEmpty()) {
+            throw new IllegalStateException("random-api returned an empty list");
+        }
+        return numbers.get(0);
     }
 
     private int fallback(Throwable t) {

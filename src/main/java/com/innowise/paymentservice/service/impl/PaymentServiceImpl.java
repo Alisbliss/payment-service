@@ -37,19 +37,30 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public PaymentResponse create(PaymentCreateRequest request) {
         OrderInfoResponse order = orderServiceClient.getByOrderId(request.getOrderId());
-        int random = randomNumberService.getNumber();
-        Status status = (random % 2 == 0) ? Status.SUCCESS : Status.FAILED;
 
         Payment payment = paymentMapper.toEntity(request);
         payment.setOrderId(order.getId());
         payment.setUserId(order.getUserId());
-        payment.setStatus(status);
+        payment.setStatus(Status.PENDING);
         payment.setPaymentAmount(order.getTotalPrice());
         payment.setTimestamp(LocalDateTime.now());
 
         Payment saved = paymentRepository.save(payment);
-        publishCreatedEvent(saved);
-        return toResponse(saved, order);
+        PaymentResponse response = toResponse(saved, order);
+
+        resolveStatus(saved);
+        return response;
+    }
+
+    private void resolveStatus(Payment payment) {
+        try {
+            int random = randomNumberService.getNumber();
+            payment.setStatus((random % 2 == 0) ? Status.SUCCESS : Status.FAILED);
+            Payment updated = paymentRepository.save(payment);
+            publishCreatedEvent(updated);
+        } catch (Exception e) {
+            log.error("Failed to resolve status for payment {}", payment.getId(), e);
+        }
     }
 
     private void publishCreatedEvent(Payment payment) {
