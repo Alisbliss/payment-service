@@ -33,7 +33,6 @@ build/
 .vscode/
 
 ### Local config ###
-application-local.yml
 .env
 *.env
 !.env.example
