@@ -1,6 +1,7 @@
 package com.innowise.paymentservice.event;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.innowise.paymentservice.entity.Payment;
 import com.innowise.paymentservice.entity.Status;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -10,6 +11,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -26,4 +28,17 @@ public class PaymentCompletedEvent {
     private Status status;
     private BigDecimal amount;
     private LocalDateTime timestamp;
+
+    public static PaymentCompletedEvent of(Payment payment) {
+        return PaymentCompletedEvent.builder()
+                .eventId(UUID.randomUUID().toString())
+                .eventType("PAYMENT_COMPLETED")
+                .paymentId(payment.getId())
+                .orderId(payment.getOrderId())
+                .userId(payment.getUserId())
+                .status(payment.getStatus())
+                .amount(payment.getPaymentAmount())
+                .timestamp(payment.getTimestamp())
+                .build();
+    }
 }

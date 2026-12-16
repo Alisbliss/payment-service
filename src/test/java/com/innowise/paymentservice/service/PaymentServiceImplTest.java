@@ -8,6 +8,7 @@ import com.innowise.paymentservice.dto.PaymentResponse;
 import com.innowise.paymentservice.entity.Payment;
 import com.innowise.paymentservice.entity.Status;
 import com.innowise.paymentservice.exception.OrderServiceUnavailableException;
+import com.innowise.paymentservice.exception.PaymentAlreadyExistsException;
 import com.innowise.paymentservice.exception.PaymentNotFoundException;
 import com.innowise.paymentservice.mapper.PaymentMapper;
 import com.innowise.paymentservice.repository.PaymentRepository;
@@ -84,12 +85,14 @@ class PaymentServiceImplTest {
         when(paymentMapper.toEntity(req)).thenReturn(mapped);
         when(paymentRepository.save(mapped)).thenReturn(mapped);
         when(paymentMapper.toResponse(mapped)).thenReturn(new PaymentResponse());
+        when(paymentEventProducer.send(any())).thenReturn(true);
         paymentService.create(req);
 
         assertThat(mapped.getStatus()).isEqualTo(Status.SUCCESS);
         assertThat(mapped.getUserId()).isEqualTo(5L);
         assertThat(mapped.getOrderId()).isEqualTo(1L);
         assertThat(mapped.getPaymentAmount()).isEqualByComparingTo("100.00");
+        assertThat(mapped.isEventPublished()).isTrue();
         verify(paymentRepository, times(2)).save(mapped);
         verify(paymentEventProducer).send(any());
     }
@@ -108,6 +111,39 @@ class PaymentServiceImplTest {
         paymentService.create(req);
 
         assertThat(mapped.getStatus()).isEqualTo(Status.FAILED);
+    }
+
+    @Test
+    void create_shouldLeaveEventUnpublished_whenKafkaPublishFails() {
+        PaymentCreateRequest req = createRequest();
+        OrderInfoResponse order = orderInfo(1L, 5L, "100.00");
+        Payment mapped = new Payment();
+
+        when(orderServiceClient.getByOrderId(1L)).thenReturn(order);
+        when(randomNumberService.getNumber()).thenReturn(42);
+        when(paymentMapper.toEntity(req)).thenReturn(mapped);
+        when(paymentRepository.save(mapped)).thenReturn(mapped);
+        when(paymentMapper.toResponse(mapped)).thenReturn(new PaymentResponse());
+        when(paymentEventProducer.send(any())).thenReturn(false);
+        paymentService.create(req);
+
+        assertThat(mapped.getStatus()).isEqualTo(Status.SUCCESS);
+        assertThat(mapped.isEventPublished()).isFalse();
+        verify(paymentRepository, times(2)).save(mapped);
+    }
+
+    @Test
+    void create_shouldThrowWhenActivePaymentAlreadyExists() {
+        PaymentCreateRequest req = createRequest();
+        when(paymentRepository.existsByOrderIdAndStatusIn(1L, List.of(Status.PENDING, Status.SUCCESS)))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> paymentService.create(req))
+                .isInstanceOf(PaymentAlreadyExistsException.class)
+                .hasMessageContaining("already exists");
+
+        verify(orderServiceClient, never()).getByOrderId(any());
+        verify(paymentRepository, never()).save(any());
     }
 
     @Test

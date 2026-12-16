@@ -57,3 +57,7 @@ management:
     health:
       probes:
         enabled: true
+
+payment:
+  event:
+    republish-delay-ms: ${PAYMENT_EVENT_REPUBLISH_DELAY_MS:60000}

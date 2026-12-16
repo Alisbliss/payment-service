@@ -36,4 +36,7 @@ public class Payment {
 
     @Field("payment_amount")
     private BigDecimal paymentAmount;
+
+    @Field("event_published")
+    private boolean eventPublished;
 }

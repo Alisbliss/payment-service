@@ -220,6 +220,29 @@ class PaymentFlowIntegrationTest {
         assertThat(event.value()).contains("\"eventType\":\"PAYMENT_COMPLETED\"");
         assertThat(event.value()).contains("\"order_id\":42");
         assertThat(event.value()).contains("\"status\":\"SUCCESS\"");
+
+        //the payment is flagged as published once the event is delivered
+        List<Payment> savedPayments = paymentRepository.findAll();
+        assertThat(savedPayments).hasSize(1);
+        assertThat(savedPayments.get(0).isEventPublished()).isTrue();
+    }
+
+    @Test
+    void create_shouldReturn409WhenActivePaymentAlreadyExists() throws Exception {
+        mockMvc.perform(post("/api/payments")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createRequest())))
+                .andExpect(status().isAccepted());
+
+        //paying the same order again is rejected
+        mockMvc.perform(post("/api/payments")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createRequest())))
+                .andExpect(status().isConflict());
+
+        assertThat(paymentRepository.findAll()).hasSize(1);
     }
 
     @Test

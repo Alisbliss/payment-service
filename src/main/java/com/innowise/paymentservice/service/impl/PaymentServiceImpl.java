@@ -9,6 +9,7 @@ import com.innowise.paymentservice.entity.Payment;
 import com.innowise.paymentservice.entity.Status;
 import com.innowise.paymentservice.event.PaymentCompletedEvent;
 import com.innowise.paymentservice.event.PaymentEventProducer;
+import com.innowise.paymentservice.exception.PaymentAlreadyExistsException;
 import com.innowise.paymentservice.exception.PaymentNotFoundException;
 import com.innowise.paymentservice.mapper.PaymentMapper;
 import com.innowise.paymentservice.repository.PaymentRepository;
@@ -21,12 +22,14 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
+import java.util.List;
 
 @Slf4j
 @Service("paymentService")
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
+
+    private static final List<Status> ACTIVE_PAYMENT_STATUSES = List.of(Status.PENDING, Status.SUCCESS);
 
     private final PaymentRepository paymentRepository;
     private final PaymentMapper paymentMapper;
@@ -36,6 +39,11 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     public PaymentResponse create(PaymentCreateRequest request) {
+        if (paymentRepository.existsByOrderIdAndStatusIn(request.getOrderId(), ACTIVE_PAYMENT_STATUSES)) {
+            throw new PaymentAlreadyExistsException(
+                    "Payment for order " + request.getOrderId() + " already exists");
+        }
+
         OrderInfoResponse order = orderServiceClient.getByOrderId(request.getOrderId());
 
         Payment payment = paymentMapper.toEntity(request);
@@ -56,28 +64,19 @@ public class PaymentServiceImpl implements PaymentService {
         try {
             int random = randomNumberService.getNumber();
             payment.setStatus((random % 2 == 0) ? Status.SUCCESS : Status.FAILED);
-            Payment updated = paymentRepository.save(payment);
-            publishCreatedEvent(updated);
+            publishEvent(payment);
+            paymentRepository.save(payment);
         } catch (Exception e) {
             log.error("Failed to resolve status for payment {}", payment.getId(), e);
         }
     }
 
-    private void publishCreatedEvent(Payment payment) {
-        PaymentCompletedEvent event = PaymentCompletedEvent.builder()
-                .eventId(UUID.randomUUID().toString())
-                .eventType("PAYMENT_COMPLETED")
-                .paymentId(payment.getId())
-                .orderId(payment.getOrderId())
-                .userId(payment.getUserId())
-                .status(payment.getStatus())
-                .amount(payment.getPaymentAmount())
-                .timestamp(payment.getTimestamp())
-                .build();
-        try {
-            paymentEventProducer.send(event);
-        } catch (Exception e) {
-            log.error("Failed to publish PAYMENT_COMPLETED event for order {}", payment.getOrderId(), e);
+    private void publishEvent(Payment payment) {
+        boolean published = paymentEventProducer.send(PaymentCompletedEvent.of(payment));
+        payment.setEventPublished(published);
+        if (!published) {
+            log.error("PAYMENT_COMPLETED event was NOT published for order {} (payment {}); "
+                    + "it will be re-published", payment.getOrderId(), payment.getId());
         }
     }
 
