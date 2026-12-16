@@ -32,6 +32,17 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "Not Found", r.getRequestURI());
     }
 
+    //client errors propagated from order-service(ignored by the circuit breaker)
+    @ExceptionHandler(feign.FeignException.NotFound.class)
+    public ResponseEntity<ErrorResponse> handleFeignNotFound(feign.FeignException.NotFound e, HttpServletRequest r) {
+        return build(HttpStatus.NOT_FOUND, "Order not found", r.getRequestURI());
+    }
+
+    @ExceptionHandler(feign.FeignException.Forbidden.class)
+    public ResponseEntity<ErrorResponse> handleFeignForbidden(feign.FeignException.Forbidden e, HttpServletRequest r) {
+        return build(HttpStatus.FORBIDDEN, "Forbidden", r.getRequestURI());
+    }
+
     //409-a payment for this order already exists
     @ExceptionHandler(PaymentAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handlePaymentAlreadyExists(PaymentAlreadyExistsException e, HttpServletRequest r) {

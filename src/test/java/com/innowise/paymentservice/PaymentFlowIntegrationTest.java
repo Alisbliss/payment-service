@@ -291,6 +291,30 @@ class PaymentFlowIntegrationTest {
                 .andExpect(status().isServiceUnavailable());
     }
 
+    @Test
+    void create_shouldReturn404WhenOrderNotFound() throws Exception {
+        WireMock.stubFor(WireMock.get(WireMock.urlPathMatching("/api/orders/.*"))
+                .willReturn(WireMock.aResponse().withStatus(404)));
+
+        mockMvc.perform(post("/api/payments")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createRequest())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void create_shouldReturn403WhenOrderServiceForbidden() throws Exception {
+        WireMock.stubFor(WireMock.get(WireMock.urlPathMatching("/api/orders/.*"))
+                .willReturn(WireMock.aResponse().withStatus(403)));
+
+        mockMvc.perform(post("/api/payments")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(createRequest())))
+                .andExpect(status().isForbidden());
+    }
+
     //GET by id
     @Test
     void getById_shouldReturn200ForOwner() throws Exception {
