@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -184,20 +185,21 @@ class PaymentServiceImplTest {
 
     //getAll
     @Test
-    void getAll_shouldReturnPageWithOrderInfo() {
+    void getAll_shouldReturnPageWithoutOrderInfo() {
         Pageable pageable = PageRequest.of(0, 10);
         Payment p = payment(1L, 5L, Status.SUCCESS, "100.00");
         Page<Payment> page = new PageImpl<>(List.of(p), pageable, 1);
-        OrderInfoResponse order = orderInfo(1L, 5L, "100.00");
         PaymentResponse response = new PaymentResponse();
 
         when(paymentRepository.findPayments(5L, null, null, pageable)).thenReturn(page);
-        when(orderServiceClient.getByOrderId(1L)).thenReturn(order);
         when(paymentMapper.toResponse(p)).thenReturn(response);
         Page<PaymentResponse> result = paymentService.getAll(5L, null, null, pageable);
 
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getContent().get(0)).isSameAs(response);
+        assertThat(response.getOrder()).isNull();
+        //no per-payment call to order-service (no N+1)
+        verifyNoInteractions(orderServiceClient);
     }
 
     //totals

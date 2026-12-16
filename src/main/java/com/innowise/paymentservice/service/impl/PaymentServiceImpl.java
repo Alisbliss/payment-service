@@ -91,7 +91,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public Page<PaymentResponse> getAll(Long userId, Long orderId, Status status, Pageable pageable) {
         return paymentRepository.findPayments(userId, orderId, status, pageable)
-                .map(payment -> toResponse(payment, orderServiceClient.getByOrderId(payment.getOrderId())));
+                .map(paymentMapper::toResponse);
     }
 
     @Override
