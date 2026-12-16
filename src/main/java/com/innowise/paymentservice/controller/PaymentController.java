@@ -34,14 +34,14 @@ public class PaymentController {
     private final PaymentService paymentService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN') or @paymentService.isOrderOwner(#request.orderId, T(java.lang.Long).valueOf(authentication.principal.claims['userId'].toString()))")
+    @PreAuthorize("hasRole('ADMIN') or @paymentSecurity.isOrderOwner(authentication, #request.orderId)")
     public ResponseEntity<PaymentResponse> create(
             @Valid @RequestBody PaymentCreateRequest request) {
         return ResponseEntity.accepted().body(paymentService.create(request));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or @paymentService.isPaymentOwner(#id, T(java.lang.Long).valueOf(authentication.principal.claims['userId'].toString()))")
+    @PreAuthorize("hasRole('ADMIN') or @paymentSecurity.isPaymentOwner(authentication, #id)")
     public ResponseEntity<PaymentResponse> getById(
             @PathVariable String id) {
         return ResponseEntity.ok(paymentService.getById(id));
@@ -60,7 +60,7 @@ public class PaymentController {
     }
 
     @GetMapping("/users/{userId}/summary")
-    @PreAuthorize("hasRole('ADMIN') or #userId == T(java.lang.Long).valueOf(authentication.principal.claims['userId'].toString())")
+    @PreAuthorize("hasRole('ADMIN') or @paymentSecurity.isUser(authentication, #userId)")
     public ResponseEntity<BigDecimal> getUserSummary(
             @PathVariable Long userId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
