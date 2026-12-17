@@ -4,12 +4,12 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
-@Component
+@Service
 @RequiredArgsConstructor
 public class RandomNumberService {
     private static final Logger log = LoggerFactory.getLogger(RandomNumberService.class);
@@ -26,6 +26,6 @@ public class RandomNumberService {
 
     private int fallback(Throwable t) {
         log.warn("random-api unavailable: {}", t.getMessage());
-        return new Random().nextInt(100);
+        return ThreadLocalRandom.current().nextInt(100);
     }
 }

@@ -53,11 +53,19 @@ public class PaymentRepositoryImpl implements PaymentRepositoryCustom {
 
     private Criteria buildFilter(Long userId, Long orderId, Status status) {
         List<Criteria> filters = new ArrayList<>();
-        if (userId != null) filters.add(Criteria.where("user_id").is(userId));
-        if (orderId != null) filters.add(Criteria.where("order_id").is(orderId));
-        if (status != null) filters.add(Criteria.where("status").is(status.name()));
+        if (userId != null) {
+            filters.add(Criteria.where("user_id").is(userId));
+        }
+        if (orderId != null) {
+            filters.add(Criteria.where("order_id").is(orderId));
+        }
+        if (status != null) {
+            filters.add(Criteria.where("status").is(status.name()));
+        }
         Criteria criteria = new Criteria();
-        if (!filters.isEmpty()) criteria.andOperator(filters);
+        if (!filters.isEmpty()) {
+            criteria.andOperator(filters);
+        }
         return criteria;
     }
 
@@ -71,10 +79,18 @@ public class PaymentRepositoryImpl implements PaymentRepositoryCustom {
     }
 
     private BigDecimal toBigDecimal(Object value) {
-        if (value == null) return BigDecimal.ZERO;
-        if (value instanceof Decimal128 decimal128) return decimal128.bigDecimalValue();
-        if (value instanceof BigDecimal bigDecimal) return bigDecimal;
-        if (value instanceof Number number) return new BigDecimal(number.toString());
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        if (value instanceof Decimal128 decimal128) {
+            return decimal128.bigDecimalValue();
+        }
+        if (value instanceof BigDecimal bigDecimal) {
+            return bigDecimal;
+        }
+        if (value instanceof Number number) {
+            return new BigDecimal(number.toString());
+        }
         return new BigDecimal(value.toString());
     }
 }
